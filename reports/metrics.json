@@ -1,0 +1,22 @@
+{
+  "dataset": "emodb",
+  "architecture": "cnn_bilstm",
+  "num_classes": 7,
+  "classes": [
+    "angry",
+    "boredom",
+    "disgust",
+    "fearful",
+    "happy",
+    "neutral",
+    "sad"
+  ],
+  "best_val_accuracy": 0.8765,
+  "test_accuracy": 0.8025,
+  "test_macro_f1": 0.7954,
+  "test_weighted_f1": 0.8006,
+  "test_loss": 0.7812,
+  "train_samples": 1492,
+  "val_samples": 81,
+  "test_samples": 81
+}

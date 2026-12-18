@@ -1,0 +1,25 @@
+# Byte-compiled / Python cache
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Virtual environments
+.venv/
+venv/
+env/
+
+# Raw downloaded audio datasets (re-downloadable via scripts/download_dataset.py)
+data/raw/
+data/processed/
+*.zip
+*.tar.gz
+
+# Secrets & local OS files
+.streamlit/secrets.toml
+.env
+.DS_Store
+Thumbs.db
+
+# Testing & Jupyter checkpoints
+.pytest_cache/
+.ipynb_checkpoints/

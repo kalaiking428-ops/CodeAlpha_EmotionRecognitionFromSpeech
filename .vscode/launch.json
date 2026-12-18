@@ -1,0 +1,29 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "Train Speech Emotion Model",
+      "type": "debugpy",
+      "request": "launch",
+      "module": "src.train",
+      "args": [
+        "--dataset",
+        "emodb",
+        "--epochs",
+        "50"
+      ],
+      "console": "integratedTerminal"
+    },
+    {
+      "name": "Run Streamlit Web App",
+      "type": "debugpy",
+      "request": "launch",
+      "module": "streamlit",
+      "args": [
+        "run",
+        "app.py"
+      ],
+      "console": "integratedTerminal"
+    }
+  ]
+}
