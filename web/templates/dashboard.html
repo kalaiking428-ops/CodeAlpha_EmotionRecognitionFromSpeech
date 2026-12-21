@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>VoxSense AI — User Speech Studio</title>
+  <link rel="stylesheet" href="/static/css/style.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-mark">VS</div>
+      <div>
+        <div class="brand-title">VoxSense AI Studio</div>
+        <div class="brand-sub">Speech Emotion Recognition · User Portal</div>
+      </div>
+    </div>
+    <div class="nav-actions">
+      <div class="user-pill">
+        <span>{{ user.full_name }}</span>
+        <span class="role-badge {{ user.role }}">{{ user.role }}</span>
+      </div>
+      {% if user.role == "admin" %}
+      <a class="btn btn-sm" href="/admin">Admin Portal</a>
+      {% endif %}
+      <button class="btn btn-sm btn-danger" id="logoutBtn" type="button">Logout</button>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="kpi-grid">
+      <div class="kpi-card">
+        <div class="kpi-label">Active AI Model</div>
+        <div class="kpi-value" style="font-size: 20px;">{{ (metrics.architecture or "ser_transformer") | upper }}</div>
+        <div class="kpi-sub">{{ (metrics.dataset or "emodb") | upper }} · {{ metrics.num_classes or 7 }} Emotions</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Benchmark Accuracy</div>
+        <div class="kpi-value">{{ "%.2f"|format((metrics.test_accuracy or 0) * 100) }}%</div>
+        <div class="kpi-sub">Macro F1: {{ "%.2f"|format((metrics.test_macro_f1 or 0) * 100) }}%</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">My Analyses</div>
+        <div class="kpi-value" id="myTotalCount">0</div>
+        <div class="kpi-sub">Saved in personal history</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Last Prediction</div>
+        <div class="kpi-value" id="myLastEmotion" style="text-transform: capitalize;">—</div>
+        <div class="kpi-sub" id="myLastConf">Ready for audio input</div>
+      </div>
+    </section>
+
+    <div class="tabs">
+      <button class="tab-btn active" id="tabStudio" type="button">Speech Emotion Studio</button>
+      <button class="tab-btn" id="tabHistory" type="button">My Analysis History</button>
+    </div>
+
+    <!-- Studio View -->
+    <div id="studioSection" class="grid-2">
+      <!-- Input Panel -->
+      <div class="card">
+        <div class="card-header">
+          <h2 class="card-title">1. Audio Input Source</h2>
+          <span class="muted">22.05 kHz · 3.0s window</span>
+        </div>
+
+        <div class="tabs" style="width: 100%;">
+          <button class="tab-btn active" data-mode="sample" type="button" style="flex: 1;">Test Samples</button>
+          <button class="tab-btn" data-mode="upload" type="button" style="flex: 1;">Upload File</button>
+          <button class="tab-btn" data-mode="mic" type="button" style="flex: 1;">Record Mic</button>
+        </div>
+
+        <div id="studioAlert" class="alert alert-error hidden"></div>
+
+        <!-- Mode: Sample -->
+        <div id="modeSample">
+          <div class="field">
+            <label for="sampleSelect">Choose held-out test clip</label>
+            <select class="select" id="sampleSelect"></select>
+          </div>
+          <audio id="samplePlayer" controls style="width: 100%; margin-bottom: 14px;"></audio>
+          <button class="btn btn-primary" id="analyzeSampleBtn" type="button" style="width: 100%;">
+            Analyze Sample Clip
+          </button>
+        </div>
+
+        <!-- Mode: Upload -->
+        <div id="modeUpload" class="hidden">
+          <div class="dropzone" id="dropzone">
+            <div style="font-weight: 600; margin-bottom: 4px;">Drop audio file here or click to browse</div>
+            <div class="muted">Supports .WAV, .MP3, .OGG, .FLAC (max 20 MB)</div>
+            <input type="file" id="audioFileInput" accept=".wav,.mp3,.ogg,.flac,audio/*" class="hidden" />
+          </div>
+          <div id="uploadFileInfo" class="muted" style="margin: 10px 0;"></div>
+          <audio id="uploadPlayer" controls class="hidden" style="width: 100%; margin-bottom: 14px;"></audio>
+          <button class="btn btn-primary" id="analyzeUploadBtn" type="button" disabled style="width: 100%;">
+            Analyze Uploaded Audio
+          </button>
+        </div>
+
+        <!-- Mode: Mic -->
+        <div id="modeMic" class="hidden">
+          <div style="padding: 18px; border-radius: 12px; background: var(--bg-elevated); border: 1px solid var(--border); text-align: center; margin-bottom: 14px;">
+            <div id="micStatus" class="muted" style="margin-bottom: 12px;">Click Start Recording and speak clearly for 2–4 seconds.</div>
+            <div style="display: flex; justify-content: center; gap: 10px;">
+              <button class="btn btn-primary" id="startRecBtn" type="button">Start Recording</button>
+              <button class="btn btn-danger hidden" id="stopRecBtn" type="button">Stop Recording</button>
+            </div>
+          </div>
+          <audio id="micPlayer" controls class="hidden" style="width: 100%; margin-bottom: 14px;"></audio>
+          <button class="btn btn-primary" id="analyzeMicBtn" type="button" disabled style="width: 100%;">
+            Analyze Microphone Speech
+          </button>
+        </div>
+      </div>
+
+      <!-- Prediction Results Panel -->
+      <div class="card">
+        <div class="card-header">
+          <h2 class="card-title">2. Acoustic Intelligence & Emotion Output</h2>
+          <span class="muted" id="resLatency">—</span>
+        </div>
+
+        <div id="resultPlaceholder" class="muted" style="padding: 40px 10px; text-align: center;">
+          Select a sample clip, upload an audio file, or record live speech to see real-time MFCC + Deep Learning predictions.
+        </div>
+
+        <div id="resultBody" class="hidden">
+          <div style="display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 14px 16px; border-radius: 12px; background: var(--bg-elevated); border: 1px solid var(--border-bright); margin-bottom: 16px;">
+            <div>
+              <div class="muted">Predicted Emotion</div>
+              <div id="resEmotion" style="font-size: 30px; font-weight: 800; text-transform: capitalize;">—</div>
+            </div>
+            <div style="text-align: right;">
+              <div class="muted">Confidence</div>
+              <div id="resConfidence" style="font-size: 26px; font-weight: 800; color: var(--accent);">—</div>
+            </div>
+          </div>
+
+          <h3 style="font-size: 13.5px; margin: 0 0 10px; color: var(--text-muted);">Class Probability Distribution</h3>
+          <div id="probBars" style="margin-bottom: 16px;"></div>
+
+          <div class="kpi-grid" style="grid-template-columns: repeat(2, 1fr); margin-bottom: 14px;">
+            <div class="kpi-card" style="padding: 10px 12px;">
+              <div class="kpi-label">RMS Energy</div>
+              <div class="kpi-value" id="telRms" style="font-size: 17px;">—</div>
+            </div>
+            <div class="kpi-card" style="padding: 10px 12px;">
+              <div class="kpi-label">Spectral Centroid</div>
+              <div class="kpi-value" id="telCentroid" style="font-size: 17px;">—</div>
+            </div>
+          </div>
+
+          <div style="display: grid; gap: 12px;">
+            <div>
+              <div class="muted" style="margin-bottom: 4px;">Normalized Speech Waveform</div>
+              <canvas id="waveformCanvas" class="viz" width="600" height="145"></canvas>
+            </div>
+            <div>
+              <div class="muted" style="margin-bottom: 4px;">Log-Mel Spectrogram</div>
+              <canvas id="specCanvas" class="viz" width="600" height="145"></canvas>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- History Section -->
+    <div id="historySection" class="card hidden">
+      <div class="card-header">
+        <h2 class="card-title">My Prediction History</h2>
+        <button class="btn btn-sm" id="refreshHistoryBtn" type="button">Refresh</button>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>ID</th>
+              <th>Audio Clip</th>
+              <th>Source</th>
+              <th>Emotion</th>
+              <th>Confidence</th>
+              <th>Model</th>
+              <th>Latency</th>
+              <th>Timestamp</th>
+              <th>Action</th>
+            </tr>
+          </thead>
+          <tbody id="historyTableBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </main>
+
+  <script src="/static/js/dashboard.js"></script>
+</body>
+</html>

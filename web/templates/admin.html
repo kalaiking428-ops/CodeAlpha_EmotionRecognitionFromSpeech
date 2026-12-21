@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>VoxSense AI — Admin Command Center</title>
+  <link rel="stylesheet" href="/static/css/style.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-mark">VS</div>
+      <div>
+        <div class="brand-title">VoxSense AI Command Center</div>
+        <div class="brand-sub">Administrator Governance · Users, Models & Audit Trail</div>
+      </div>
+    </div>
+    <div class="nav-actions">
+      <div class="user-pill">
+        <span>{{ user.full_name }}</span>
+        <span class="role-badge admin">admin</span>
+      </div>
+      <a class="btn btn-sm" href="/dashboard">Speech Studio</a>
+      <button class="btn btn-sm btn-danger" id="logoutBtn" type="button">Logout</button>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="kpi-grid">
+      <div class="kpi-card">
+        <div class="kpi-label">Registered Users</div>
+        <div class="kpi-value" id="admUsersCount">—</div>
+        <div class="kpi-sub" id="admActiveUsers">—</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Total Predictions</div>
+        <div class="kpi-value" id="admPredCount">—</div>
+        <div class="kpi-sub" id="admAvgConf">Avg Confidence: —</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Model Test Accuracy</div>
+        <div class="kpi-value" id="admModelAcc">—</div>
+        <div class="kpi-sub" id="admModelArch">—</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Avg Inference Speed</div>
+        <div class="kpi-value" id="admAvgLatency">—</div>
+        <div class="kpi-sub">PyTorch CPU/GPU runtime</div>
+      </div>
+    </section>
+
+    <div class="tabs">
+      <button class="tab-btn active" data-admtab="logs" type="button">Global Prediction Logs</button>
+      <button class="tab-btn" data-admtab="users" type="button">User & Role Management</button>
+      <button class="tab-btn" data-admtab="model" type="button">Model Benchmarks & Reports</button>
+      <button class="tab-btn" data-admtab="audit" type="button">Security Audit Trail</button>
+    </div>
+
+    <div id="adminAlert" class="alert alert-error hidden"></div>
+
+    <!-- Tab 1: Global Predictions -->
+    <section id="admTabLogs" class="card">
+      <div class="card-header">
+        <h2 class="card-title">All User Speech Predictions</h2>
+        <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+          <input class="input" id="logFilterInput" placeholder="Filter by user or emotion..." style="width: 220px; padding: 6px 10px;" />
+          <a class="btn btn-sm btn-primary" href="/api/admin/export-csv">Export CSV</a>
+        </div>
+      </div>
+
+      <div id="emotionBreakdown" style="display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 14px;"></div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>ID</th>
+              <th>User</th>
+              <th>Filename</th>
+              <th>Source</th>
+              <th>Emotion</th>
+              <th>Confidence</th>
+              <th>Model</th>
+              <th>Latency</th>
+              <th>Timestamp</th>
+              <th>Action</th>
+            </tr>
+          </thead>
+          <tbody id="admPredTable"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Tab 2: User Management -->
+    <section id="admTabUsers" class="grid-2 hidden">
+      <div class="card">
+        <div class="card-header">
+          <h2 class="card-title">Registered Accounts</h2>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Username</th>
+                <th>Name & Email</th>
+                <th>Role</th>
+                <th>Status</th>
+                <th>Last Login</th>
+                <th>Controls</th>
+              </tr>
+            </thead>
+            <tbody id="admUsersTable"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <h2 class="card-title">Create New User / Admin</h2>
+        </div>
+        <form id="adminCreateUserForm">
+          <div class="field">
+            <label for="newFullName">Full Name</label>
+            <input class="input" id="newFullName" required />
+          </div>
+          <div class="field">
+            <label for="newUsername">Username</label>
+            <input class="input" id="newUsername" required />
+          </div>
+          <div class="field">
+            <label for="newEmail">Email</label>
+            <input class="input" id="newEmail" type="email" required />
+          </div>
+          <div class="field">
+            <label for="newPassword">Password</label>
+            <input class="input" id="newPassword" type="password" minlength="6" required />
+          </div>
+          <div class="field">
+            <label for="newRole">Role</label>
+            <select class="select" id="newRole">
+              <option value="user">Standard User</option>
+              <option value="admin">Administrator</option>
+            </select>
+          </div>
+          <button class="btn btn-primary" type="submit" style="width: 100%;">Create Account</button>
+        </form>
+      </div>
+    </section>
+
+    <!-- Tab 3: Model Reports -->
+    <section id="admTabModel" class="hidden">
+      <div class="grid-2" style="margin-bottom: 20px;">
+        <div class="card">
+          <div class="card-header"><h2 class="card-title">Training & Validation Curves</h2></div>
+          <img class="report-img" src="/api/reports/image/training_curves.png" alt="Training Curves" />
+        </div>
+        <div class="card">
+          <div class="card-header"><h2 class="card-title">Test Set Confusion Matrix</h2></div>
+          <img class="report-img" src="/api/reports/image/confusion_matrix.png" alt="Confusion Matrix" />
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-header"><h2 class="card-title">Classification Report</h2></div>
+        <pre class="report-pre" id="admClassReport">Loading...</pre>
+      </div>
+    </section>
+
+    <!-- Tab 4: Audit Logs -->
+    <section id="admTabAudit" class="card hidden">
+      <div class="card-header">
+        <h2 class="card-title">Security & Governance Audit Trail</h2>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>ID</th>
+              <th>Actor</th>
+              <th>Action</th>
+              <th>Details</th>
+              <th>Timestamp</th>
+            </tr>
+          </thead>
+          <tbody id="admAuditTable"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <script src="/static/js/admin.js"></script>
+</body>
+</html>

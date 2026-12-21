@@ -108,9 +108,25 @@ def save_training_plots(
     plt.close(fig_cm)
 
 
+def _apply_spec_augment(xb: torch.Tensor, freq_mask: int = 6, time_mask: int = 8) -> torch.Tensor:
+    """Apply SpecAugment frequency and time masking on a training batch (batch, channels, time)."""
+    out = xb.clone()
+    bsz, ch, t_len = out.shape
+    for i in range(bsz):
+        f = int(torch.randint(0, freq_mask + 1, (1,)).item())
+        if f > 0 and f < ch:
+            f0 = int(torch.randint(0, ch - f + 1, (1,)).item())
+            out[i, f0 : f0 + f, :] = 0.0
+        t = int(torch.randint(0, time_mask + 1, (1,)).item())
+        if t > 0 and t < t_len:
+            t0 = int(torch.randint(0, t_len - t + 1, (1,)).item())
+            out[i, :, t0 : t0 + t] = 0.0
+    return out
+
+
 def train_pipeline(
     dataset: str = "ravdess",
-    arch: str = "cnn_bilstm",
+    arch: str = "ser_transformer",
     epochs: int = 45,
     batch_size: int = 32,
     lr: float = 1e-3,
@@ -169,7 +185,7 @@ def train_pipeline(
         total = 0
 
         for xb, yb in train_loader:
-            xb, yb = xb.to(device), yb.to(device)
+            xb, yb = _apply_spec_augment(xb).to(device), yb.to(device)
             optimizer.zero_grad()
             logits = model(xb)
             loss = criterion(logits, yb)
@@ -271,7 +287,7 @@ def train_pipeline(
 def main() -> None:
     parser = argparse.ArgumentParser(description="Train Speech Emotion Recognition model.")
     parser.add_argument("--dataset", choices=["ravdess", "emodb"], default="ravdess")
-    parser.add_argument("--arch", choices=["cnn_bilstm", "cnn"], default="cnn_bilstm")
+    parser.add_argument("--arch", choices=["ser_transformer", "cnn_bilstm", "cnn"], default="ser_transformer")
     parser.add_argument("--epochs", type=int, default=45)
     parser.add_argument("--batch-size", type=int, default=32)
     parser.add_argument("--lr", type=float, default=1e-3)

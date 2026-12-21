@@ -1,6 +1,6 @@
 {
   "dataset": "emodb",
-  "architecture": "cnn_bilstm",
+  "architecture": "ser_transformer",
   "num_classes": 7,
   "classes": [
     "angry",
@@ -11,11 +11,11 @@
     "neutral",
     "sad"
   ],
-  "best_val_accuracy": 0.8765,
-  "test_accuracy": 0.8025,
-  "test_macro_f1": 0.7954,
-  "test_weighted_f1": 0.8006,
-  "test_loss": 0.7812,
+  "best_val_accuracy": 0.8272,
+  "test_accuracy": 0.7778,
+  "test_macro_f1": 0.7569,
+  "test_weighted_f1": 0.77,
+  "test_loss": 0.9898,
   "train_samples": 1492,
   "val_samples": 81,
   "test_samples": 81

@@ -1,64 +1,25 @@
-# CodeAlpha — Emotion Recognition from Speech
+# CodeAlpha — VoxSense AI: Emotion Recognition from Speech (v2.0 Web Platform)
 
-Machine Learning Internship **Task 2: Emotion Recognition from Speech** for **CodeAlpha**.  
-Recognizes human emotions from speech audio using **MFCC + Delta + Delta-Delta** acoustic features and a PyTorch **1D-CNN + Bidirectional LSTM with Temporal Attention** network.
+Machine Learning Internship **Task 2: Emotion Recognition from Speech** for **CodeAlpha**, upgraded into a **full-stack FastAPI + PyTorch web application** with **User Login**, **Admin Command Center**, **SQLite persistence**, and an advanced **SE-ResNet + BiLSTM + Multi-Head Transformer** acoustic model.
 
-## Project Highlights
+## What's New in v2.0
 
-- **Speech Signal Processing (`src/features.py`)**: Silence trimming (`librosa.effects.trim`), peak normalization, fixed 3.0s windowing at `22,050 Hz`, and 120-channel sequential acoustic representation (`40 MFCCs + 40 Δ + 40 ΔΔ`).
-- **Deep Learning Architectures (`src/model.py`)**:
-  - `cnn_bilstm`: 1D Convolutional blocks (`Conv1d + BatchNorm1d + GELU + MaxPool1d`) + 2-layer Bidirectional LSTM + Temporal Attention pooling.
-  - `cnn`: Lightweight 1D-CNN baseline.
-- **Data Augmentation & Leakage-Free Preprocessing (`src/dataset.py`)**: Stratified Train/Validation/Test split (`70% / 15% / 15%`), training-only augmentation (Gaussian noise, time shift, pitch shift), and channel-wise standardization fitted strictly on the training split.
-- **Interactive Streamlit Web App (`app.py`)**: Test with held-out sample clips, upload `.wav`/`.mp3`/`.ogg` files, or record live speech via microphone, with real-time probability charts, waveform, MFCC heatmap, and Log-Mel spectrogram.
-- **Notebook & VS Code Support**: Ready-to-run `.vscode/launch.json` configurations and `notebooks/Speech_Emotion_Recognition.ipynb`.
+- **Advanced Deep Learning Model (`ser_transformer` in `src/model.py`)**: Squeeze-and-Excitation Residual 1D-CNN blocks (`ResidualConvBlock1D`) + Bidirectional LSTM + Multi-Head Self-Attention (`nn.TransformerEncoder`) + Temporal Attention Pooling, trained with **SpecAugment** frequency/time masking.
+- **Role-Based Authentication (`web/auth.py`, `web/db.py`)**:
+  - **User Login & Registration** (`/login`): PBKDF2-HMAC-SHA256 salted password hashing + signed HTTP-only session cookies (`itsdangerous`).
+  - **User Speech Studio (`/dashboard`)**: Test held-out samples, drag-and-drop audio uploads (`.wav`/`.mp3`/`.ogg`/`.flac`), or record live speech directly in the browser (pure-JS PCM `.wav` encoder), with interactive Canvas Waveform, Log-Mel Spectrogram, class probabilities, acoustic prosody telemetry, and personal history.
+  - **Admin Command Center (`/admin`)**: Global KPI cards, all-user prediction logs with search & CSV export (`/api/admin/export-csv`), user/role management (create, enable/disable, promote/demote, delete), model benchmark reports, and security audit trail.
+
+### Default Demo Accounts (Pre-Seeded on First Launch)
+| Role | Username | Password | Portal |
+|---|---|---|---|
+| **User** | `user` | `User@123` | `/dashboard` |
+| **Admin** | `admin` | `Admin@123` | `/admin` |
 
 ## Benchmark Results (EMO-DB, 535 Audio Clips, 7 Emotions)
 
-| Metric | Score |
-|---|---|
-| **Best Validation Accuracy** | `87.65%` |
-| **Test Accuracy** | `80.25%` |
-| **Test Macro F1-Score** | `79.54%` |
-| **Test Weighted F1-Score** | `80.06%` |
-
-Emotion classes (`7`): `angry`, `boredom`, `disgust`, `fearful`, `happy`, `neutral`, `sad`.  
-Training plots (`reports/training_curves.png`) and confusion matrix (`reports/confusion_matrix.png`) are included in `reports/`.
-
-## Folder Structure
-
-```text
-CodeAlpha_EmotionRecognitionFromSpeech/
-├── .streamlit/config.toml
-├── .vscode/
-│   ├── launch.json
-│   └── settings.json
-├── models/
-│   ├── artifacts.joblib
-│   ├── best_model.pt
-│   └── history.json
-├── notebooks/
-│   └── Speech_Emotion_Recognition.ipynb
-├── reports/
-│   ├── classification_report.txt
-│   ├── confusion_matrix.png
-│   ├── metrics.json
-│   └── training_curves.png
-├── samples/                  # Held-out test WAV clips for demo
-├── src/
-│   ├── config.py
-│   ├── dataset.py
-│   ├── download_dataset.py
-│   ├── features.py
-│   ├── model.py
-│   ├── predict.py
-│   └── train.py
-├── tests/
-│   └── test_pipeline.py
-├── app.py
-├── requirements.txt
-└── README.md
-```
+- **Active Model (`ser_transformer`)**: Best Validation Accuracy **`82.72%`**, Test Accuracy **`77.78%`**, Macro F1 **`75.69%`**, Weighted F1 **`77.00%`** *(baseline `cnn_bilstm` also supported in `src/model.py`)*.
+- **Emotion Classes (`7`)**: `angry`, `boredom`, `disgust`, `fearful`, `happy`, `neutral`, `sad`.
 
 ## Quick Start in VS Code
 
@@ -67,29 +28,20 @@ CodeAlpha_EmotionRecognitionFromSpeech/
    ```bash
    pip install -r requirements.txt
    ```
-3. *(Optional)* Re-download dataset and re-train (`emodb` or `ravdess`):
+3. **Launch the Full-Stack Website (FastAPI):**
    ```bash
-   python -m src.train --dataset emodb --arch cnn_bilstm --epochs 50
+   python webapp.py
    ```
-4. Predict emotion from an audio file via CLI:
-   ```bash
-   python -m src.predict --audio samples/sample_angry.wav
-   ```
-5. Launch the interactive Streamlit web app:
+   Open **http://127.0.0.1:8000** in your browser.
+4. *(Alternative)* Launch the legacy Streamlit dashboard:
    ```bash
    streamlit run app.py
    ```
-6. Run unit tests:
+5. *(Optional)* Re-train the model (`ser_transformer`, `cnn_bilstm`, or `cnn`):
+   ```bash
+   python -m src.train --dataset emodb --arch ser_transformer --epochs 45
+   ```
+6. Run unit & integration tests:
    ```bash
    python -m pytest -v
    ```
-
-## Push to GitHub (CodeAlpha Submission)
-
-Create a new empty repository on GitHub named **`CodeAlpha_EmotionRecognitionFromSpeech`**, then run:
-
-```bash
-git remote add origin https://github.com/<YOUR_GITHUB_USERNAME>/CodeAlpha_EmotionRecognitionFromSpeech.git
-git branch -M main
-git push -u origin main
-```

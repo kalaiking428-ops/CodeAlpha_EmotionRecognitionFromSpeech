@@ -11,7 +11,7 @@ import numpy as np
 import torch
 
 from src.config import MODELS_DIR
-from src.features import extract_mel_spectrogram, extract_mfcc_sequence, load_audio
+from src.features import extract_acoustic_telemetry, extract_mel_spectrogram, extract_mfcc_sequence, load_audio
 from src.model import build_model
 
 
@@ -48,6 +48,7 @@ class EmotionPredictor:
         audio = load_audio(source)
         mfcc_seq = extract_mfcc_sequence(audio)
         mel_spec = extract_mel_spectrogram(audio)
+        telemetry = extract_acoustic_telemetry(audio)
 
         norm_seq = (mfcc_seq[np.newaxis, :, :] - self.mean) / self.std
         tensor = torch.tensor(norm_seq, dtype=torch.float32, device=self.device)
@@ -63,6 +64,8 @@ class EmotionPredictor:
             "emotion": self.classes[best_idx],
             "confidence": float(probs[best_idx]),
             "probabilities": probabilities,
+            "telemetry": telemetry,
+            "model_arch": self.arch,
             "audio": audio,
             "mfcc": mfcc_seq[:40],  # Base 40 MFCC coefficients for visualization
             "mel_spec": mel_spec,

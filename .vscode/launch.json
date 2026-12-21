@@ -2,6 +2,13 @@
   "version": "0.2.0",
   "configurations": [
     {
+      "name": "Run VoxSense Web Platform (FastAPI)",
+      "type": "debugpy",
+      "request": "launch",
+      "program": "${workspaceFolder}/webapp.py",
+      "console": "integratedTerminal"
+    },
+    {
       "name": "Train Speech Emotion Model",
       "type": "debugpy",
       "request": "launch",
@@ -9,8 +16,10 @@
       "args": [
         "--dataset",
         "emodb",
+        "--arch",
+        "ser_transformer",
         "--epochs",
-        "50"
+        "45"
       ],
       "console": "integratedTerminal"
     },

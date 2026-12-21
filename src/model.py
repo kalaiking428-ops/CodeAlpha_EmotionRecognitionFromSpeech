@@ -110,11 +110,94 @@ class SpeechEmotionCNN(nn.Module):
         return self.classifier(self.encoder(x))
 
 
+class ResidualConvBlock1D(nn.Module):
+    """1D Residual Convolutional Block with Squeeze-and-Excitation channel attention."""
+
+    def __init__(self, in_ch: int, out_ch: int, kernel_size: int = 3, dropout: float = 0.2) -> None:
+        super().__init__()
+        pad = kernel_size // 2
+        self.conv = nn.Sequential(
+            nn.Conv1d(in_ch, out_ch, kernel_size=kernel_size, padding=pad),
+            nn.BatchNorm1d(out_ch),
+            nn.GELU(),
+            nn.Dropout(dropout),
+            nn.Conv1d(out_ch, out_ch, kernel_size=kernel_size, padding=pad),
+            nn.BatchNorm1d(out_ch),
+        )
+        self.se = nn.Sequential(
+            nn.AdaptiveAvgPool1d(1),
+            nn.Conv1d(out_ch, max(out_ch // 8, 8), kernel_size=1),
+            nn.GELU(),
+            nn.Conv1d(max(out_ch // 8, 8), out_ch, kernel_size=1),
+            nn.Sigmoid(),
+        )
+        self.shortcut = nn.Conv1d(in_ch, out_ch, kernel_size=1) if in_ch != out_ch else nn.Identity()
+        self.act = nn.GELU()
+
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
+        out = self.conv(x)
+        out = out * self.se(out)
+        return self.act(out + self.shortcut(x))
+
+
+class SpeechEmotionTransformer(nn.Module):
+    """Compact SE-ResNet + BiLSTM + Multi-Head Self-Attention SER architecture."""
+
+    def __init__(
+        self,
+        num_classes: int,
+        in_channels: int = 120,
+        d_model: int = 128,
+        dropout: float = 0.30,
+    ) -> None:
+        super().__init__()
+        self.stem = nn.Sequential(
+            ResidualConvBlock1D(in_channels, 96, kernel_size=5, dropout=dropout * 0.4),
+            nn.MaxPool1d(2),
+            ResidualConvBlock1D(96, d_model, kernel_size=3, dropout=dropout * 0.5),
+            nn.MaxPool1d(2),
+        )
+        self.bilstm = nn.LSTM(
+            input_size=d_model,
+            hidden_size=d_model // 2,
+            num_layers=1,
+            batch_first=True,
+            bidirectional=True,
+        )
+        encoder_layer = nn.TransformerEncoderLayer(
+            d_model=d_model,
+            nhead=4,
+            dim_feedforward=d_model * 2,
+            dropout=dropout * 0.5,
+            activation="gelu",
+            batch_first=True,
+            norm_first=False,
+        )
+        self.transformer = nn.TransformerEncoder(encoder_layer, num_layers=1)
+        self.attn_pool = TemporalAttention(d_model)
+        self.head = nn.Sequential(
+            nn.LayerNorm(d_model * 2),
+            nn.Linear(d_model * 2, 128),
+            nn.GELU(),
+            nn.Dropout(dropout),
+            nn.Linear(128, num_classes),
+        )
+
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
+        feat = self.stem(x).transpose(1, 2)  # (batch, time/4, d_model)
+        seq, _ = self.bilstm(feat)
+        seq = self.transformer(seq)
+        pooled = torch.cat([self.attn_pool(seq), seq.mean(dim=1)], dim=1)
+        return self.head(pooled)
+
+
 def build_model(arch: str, num_classes: int, in_channels: int = 120, dropout: float = 0.35) -> nn.Module:
     """Factory returning the requested SER model architecture."""
     arch = arch.lower()
+    if arch == "ser_transformer":
+        return SpeechEmotionTransformer(num_classes=num_classes, in_channels=in_channels, dropout=dropout)
     if arch == "cnn_bilstm":
         return SpeechEmotionCNNBiLSTM(num_classes=num_classes, in_channels=in_channels, dropout=dropout)
     if arch == "cnn":
         return SpeechEmotionCNN(num_classes=num_classes, in_channels=in_channels, dropout=dropout)
-    raise ValueError(f"Unknown architecture '{arch}'. Choose 'cnn_bilstm' or 'cnn'.")
+    raise ValueError(f"Unknown architecture '{arch}'. Choose 'ser_transformer', 'cnn_bilstm', or 'cnn'.")

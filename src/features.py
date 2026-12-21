@@ -111,6 +111,20 @@ def extract_mel_spectrogram(
     return librosa.power_to_db(mel, ref=np.max).astype(np.float32)
 
 
+def extract_acoustic_telemetry(audio: np.ndarray, sr: int = SAMPLE_RATE) -> dict[str, float]:
+    """Compute interpretable speech prosody metrics for UI telemetry."""
+    rms = float(np.sqrt(np.mean(np.square(audio)))) if audio.size > 0 else 0.0
+    zcr = float(np.mean(librosa.feature.zero_crossing_rate(y=audio))) if audio.size > 0 else 0.0
+    centroid = float(np.mean(librosa.feature.spectral_centroid(y=audio, sr=sr))) if audio.size > 0 else 0.0
+    bandwidth = float(np.mean(librosa.feature.spectral_bandwidth(y=audio, sr=sr))) if audio.size > 0 else 0.0
+    return {
+        "rms_energy": round(rms, 4),
+        "zero_crossing_rate": round(zcr, 4),
+        "spectral_centroid_hz": round(centroid, 1),
+        "spectral_bandwidth_hz": round(bandwidth, 1),
+    }
+
+
 def augment_audio(audio: np.ndarray, sr: int = SAMPLE_RATE, rng: np.random.Generator | None = None) -> list[np.ndarray]:
     """Generate light acoustic augmentations (noise + time shift + pitch shift) for training."""
     rng = rng or np.random.default_rng(42)

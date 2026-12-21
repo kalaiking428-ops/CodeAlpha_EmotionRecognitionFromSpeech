@@ -17,6 +17,7 @@ data/processed/
 # Secrets & local OS files
 .streamlit/secrets.toml
 .env
+web_data/
 .DS_Store
 Thumbs.db
 
