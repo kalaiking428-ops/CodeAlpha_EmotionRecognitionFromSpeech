@@ -1,0 +1,9 @@
+services:
+  - type: web
+    name: codealpha-speech-emotion
+    runtime: docker
+    plan: free
+    healthCheckPath: /api/health
+    envVars:
+      - key: SER_SECRET_KEY
+        generateValue: true
